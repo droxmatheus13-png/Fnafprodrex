@@ -1,0 +1,115 @@
+extends Node
+
+# --- VARIÁVEIS DE JOGO ---
+var energia = 100.0
+var hora = 0
+var tempo_por_hora = 60.0 # Segundos reais por hora de jogo
+var timer_jogo = 0.0
+
+var porta_esquerda_fechada = false
+var porta_direita_fechada = false
+var luz_esquerda = false
+var luz_direita = false
+var camera_aberta = false
+var camera_atual = "1A"
+
+# --- CONFIGURAÇÃO DOS ANIMATRONICS ---
+# Dificuldade de 0 a 20
+var ia_niveis = {"Bonnie": 5, "Chica": 3, "Freddy": 1, "Foxy": 1}
+var posicoes_animatronics = {"Bonnie": "Palco", "Chica": "Palco", "Freddy": "Palco", "Foxy": "Canto"}
+
+# --- REFERÊNCIAS DE UI (Caminhos hipotéticos) ---
+onready var label_energia = $UI/EnergiaLabel
+onready var label_hora = $UI/HoraLabel
+onready var overlay_camera = $UI/CameraOverlay
+onready var som_susto = $Audio/Jumpscare
+
+func _ready():
+	print("Noite iniciada. Sobreviva até as 6h!")
+	set_process(true)
+	# Timer para movimentação da IA a cada 5 segundos
+	var timer_ia = Timer.new()
+	timer_ia.wait_time = 5.0
+	timer_ia.autostart = true
+	timer_ia.connect("timeout", self, "_processar_ia")
+	add_child(timer_ia)
+
+func _process(delta):
+	_atualizar_tempo(delta)
+	_atualizar_energia(delta)
+	_verificar_derrota()
+
+func _atualizar_tempo(delta):
+	timer_jogo += delta
+	if timer_jogo >= tempo_por_hora:
+		timer_jogo = 0
+		hora += 1
+		if hora == 6:
+			vencer_noite()
+	label_hora.text = str(hora) + " AM"
+
+func _atualizar_energia(delta):
+	var consumo = 0.1 # Consumo passivo
+	if porta_esquerda_fechada: consumo += 0.5
+	if porta_direita_fechada: consumo += 0.5
+	if camera_aberta: consumo += 0.3
+	if luz_esquerda or luz_direita: consumo += 0.2
+	
+	energia -= consumo * delta
+	label_energia.text = "Energia: " + str(stepify(energia, 0.1)) + "%"
+	
+	if energia <= 0:
+		acabar_energia()
+
+# --- MECÂNICAS ---
+func alternar_porta_esquerda():
+	porta_esquerda_fechada = !porta_esquerda_fechada
+	# Aqui você tocaria a animação da porta
+
+func alternar_camera():
+	camera_aberta = !camera_aberta
+	overlay_camera.visible = camera_aberta
+	if camera_aberta:
+		print("Olhando a camera: ", camera_atual)
+
+func mudar_camera(nome_camera):
+	camera_atual = nome_camera
+	print("Mudou para: ", camera_atual)
+
+# --- INTELIGÊNCIA ARTIFICIAL (SIMPLIFICADA) ---
+func _processar_ia():
+	# Exemplo simples para o Bonnie
+	var tentativa = randi() % 20
+	if tentativa < ia_niveis["Bonnie"]:
+		_mover_bonnie()
+
+func _mover_bonnie():
+	if posicoes_animatronics["Bonnie"] == "Palco":
+		posicoes_animatronics["Bonnie"] = "Corredor"
+	elif posicoes_animatronics["Bonnie"] == "Corredor":
+		posicoes_animatronics["Bonnie"] = "Porta"
+		print("Bonnie está na sua porta!")
+	elif posicoes_animatronics["Bonnie"] == "Porta":
+		if porta_esquerda_fechada:
+			posicoes_animatronics["Bonnie"] = "Palco" # Volta se estiver fechado
+			print("Bonnie bateu na porta e voltou.")
+		else:
+			jumpscare("Bonnie")
+
+# --- ESTADOS DE JOGO ---
+func jumpscare(quem):
+	print("VOCÊ MORREU PARA: ", quem)
+	som_susto.play()
+	# Aqui você carregaria a cena de Game Over
+	get_tree().reload_current_scene()
+
+func acabar_energia():
+	print("A energia acabou... tudo escuro.")
+	porta_esquerda_fechada = false
+	porta_direita_fechada = false
+	camera_aberta = false
+	# Ativar evento do Freddy após alguns segundos
+
+func vencer_noite():
+	print("6 AM! Você sobreviveu.")
+	# Carregar próxima noite ou menu
